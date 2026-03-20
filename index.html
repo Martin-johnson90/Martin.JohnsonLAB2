@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rent Receipt App</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime&family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+<style>
+body { font-family: 'Inter', sans-serif; background:#f8f9fa; margin:0; padding:20px; }
+h1 { text-align:center; font-family:'Courier Prime', monospace; }
+
+/* NEW LAYOUT */
+.main-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  max-width: 1200px;
+  margin: auto;
+}
+
+.card { background:#fff; padding:20px; border-radius:12px; box-shadow:0 5px 20px rgba(0,0,0,0.05); }
+
+form { display:grid; gap:10px; }
+input, select { padding:10px; border:1px solid #ccc; border-radius:8px; }
+
+button { padding:10px; border:none; border-radius:8px; cursor:pointer; transition:0.3s; }
+.primary { background:black; color:white; }
+.secondary { background:#e9ecef; margin-top:5px; }
+button:hover { transform:scale(1.05); }
+
+.receipt { border:1px solid #000; padding:20px; margin-top:10px; border-radius:10px; background:white; }
+.actions { margin-top:10px; display:flex; gap:10px; }
+.receipt-header { text-align:center; border-bottom:1px dashed #000; margin-bottom:10px; }
+
+/* Responsive */
+@media(max-width: 768px){
+  .main-layout {
+    grid-template-columns: 1fr;
+  }
+}
+</style>
+</head>
+<body>
+
+<h1>Rent Receipt Generator</h1>
+
+<div class="main-layout">
+
+<!-- LEFT SIDE -->
+<div>
+  <div class="card">
+    <form id="receiptForm">
+      <input type="text" id="name" placeholder="Tenant Name" required maxlength="50">
+      <input type="text" id="address" placeholder="Property Address" required>
+      <input type="number" id="amount" placeholder="Amount Paid" required>
+      <input type="date" id="date" required>
+      <select id="method" required>
+        <option value="">Payment Method</option>
+        <option>Cash</option>
+        <option>Card</option>
+        <option>Transfer</option>
+      </select>
+      <button class="primary" type="submit">Generate Receipt</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <button class="secondary" onclick="clearAll()">Delete All</button>
+    <button class="secondary" onclick="downloadAllPDF()">Download All PDF</button>
+    <button class="secondary" onclick="printPage()">Print</button>
+  </div>
+</div>
+
+<!-- RIGHT SIDE -->
+<div>
+  <div class="card">
+    <h2>Receipts</h2>
+    <div id="receipts"></div>
+  </div>
+</div>
+
+</div>
+
+<script>
+let receipts = JSON.parse(localStorage.getItem("receipts")) || [];
+
+function generateID(index) {
+  return "RR-" + String(index + 1).padStart(3, '0');
+}
+
+function saveReceipts() {
+  localStorage.setItem("receipts", JSON.stringify(receipts));
+}
+
+function displayReceipts() {
+  const container = document.getElementById("receipts");
+  container.innerHTML = "";
+
+  receipts.forEach((r, index) => {
+    const div = document.createElement("div");
+    div.className = "receipt";
+    div.id = `receipt-${r.id}`;
+
+    div.innerHTML = `
+      <div class="receipt-header">
+        <h3>Rent Receipt</h3>
+        <p>${generateID(index)}</p>
+      </div>
+      <p><strong>Name:</strong> ${r.name}</p>
+      <p><strong>Address:</strong> ${r.address}</p>
+      <p><strong>Amount:</strong> $${r.amount}</p>
+      <p><strong>Date:</strong> ${r.date}</p>
+      <p><strong>Method:</strong> ${r.method}</p>
+      <div class="actions">
+        <button onclick="downloadSingle(${r.id})">PDF</button>
+        <button onclick="deleteReceipt(${r.id})">Delete</button>
+      </div>
+    `;
+
+    container.appendChild(div);
+  });
+}
+
+function downloadSingle(id) {
+  const element = document.getElementById(`receipt-${id}`);
+  html2pdf().from(element).save(`receipt-${id}.pdf`);
+}
+
+function downloadAllPDF() {
+  const element = document.getElementById("receipts");
+  html2pdf().from(element).save("all-receipts.pdf");
+}
+
+function deleteReceipt(id) {
+  receipts = receipts.filter(r => r.id !== id);
+  saveReceipts();
+  displayReceipts();
+}
+
+function clearAll() {
+  localStorage.removeItem("receipts");
+  receipts = [];
+  displayReceipts();
+}
+
+function printPage() {
+  window.print();
+}
+
+document.getElementById("receiptForm").addEventListener("submit", function(e) {
+  e.preventDefault();
+
+  const receipt = {
+    id: Date.now(),
+    name: document.getElementById("name").value,
+    address: document.getElementById("address").value,
+    amount: document.getElementById("amount").value,
+    date: document.getElementById("date").value,
+    method: document.getElementById("method").value
+  };
+
+  receipts.push(receipt);
+  saveReceipts();
+  displayReceipts();
+
+  alert("Receipt Generated");
+  this.reset();
+});
+
+window.onload = displayReceipts;
+</script>
+</body>
+</html>
